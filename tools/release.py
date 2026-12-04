@@ -9,6 +9,10 @@ Writes releases/v<version>/ (version from Directory.Build.props):
   DackelFxp-<v>-osx-<arch>.zip       DackelFXP.app (unsigned, ad-hoc signed by the .NET SDK)
   SHA256SUMS.txt
 Requires the .NET SDK and Pillow (for the macOS icon).
+
+Only builds from a clean working tree whose HEAD carries the tag v<version>, so that the
+commit hash embedded in the binaries (1.2.3+<hash>) is exactly the tagged release commit.
+Create the tag locally first (git tag v<version>); pushing it is a separate step.
 """
 import hashlib
 import io
@@ -31,6 +35,20 @@ TARGETS = ["win-x64", "win-arm64", "linux-x64", "linux-arm64", "osx-x64", "osx-a
 def version():
     props = (ROOT / "Directory.Build.props").read_text(encoding="utf-8")
     return re.search(r"<Version>([^<]+)</Version>", props).group(1)
+
+
+def git(*args):
+    return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def check_source(v):
+    """Refuses to build anything but the committed, tagged release state."""
+    if dirty := git("status", "--porcelain", "--untracked-files=no"):
+        sys.exit(f"Working tree has uncommitted changes, commit them first:
+{dirty}")
+    if f"v{v}" not in git("tag", "--points-at", "HEAD").split():
+        sys.exit(f"HEAD is not tagged v{v}. Run: git tag v{v}")
+    return git("rev-parse", "HEAD")
 
 
 def publish(rid):
@@ -108,6 +126,8 @@ def pack(rid, out, v, dest):
 
 def main():
     v = version()
+    commit = check_source(v)
+    print(f"Building v{v} from {commit}", flush=True)
     targets = sys.argv[1:] or TARGETS
     dest = ROOT / "releases" / f"v{v}"
     dest.mkdir(parents=True, exist_ok=True)

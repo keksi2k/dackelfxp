@@ -165,6 +165,23 @@ public sealed class EngineTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Download_Refuses_Saved_Queue_Item_With_Absolute_Target_From_Server_Name()
+    {
+        // Queue entry as an older version built it: Path.Combine(target, @"C:\...\evil.bin") is absolute, without "..".
+        if (!OperatingSystem.IsWindows()) return;
+        await using var server = new FakeFtpServer();
+        var target = Path.Combine(_root, "elsewhere", "evil.bin");
+        server.Files["/rel/" + target] = [6, 6, 6];
+        var site = AddSite(server, "src");
+
+        _queue.Add([new QueueItem { Kind = TransferKind.Download, Source = Remote(site, "/rel/" + target), Target = Local(target), Size = 3, ParentId = Guid.NewGuid() }]);
+        await RunQueueAsync();
+
+        Assert.False(File.Exists(target));
+        Assert.Equal(QueueStatus.Failed, _queue.Snapshot()[0].Status);
+    }
+
+    [Fact]
     public async Task Resumes_Partial_Download()
     {
         await using var server = new FakeFtpServer();

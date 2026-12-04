@@ -169,6 +169,11 @@ public sealed class FtpControlConnection : IAsyncDisposable
 
     private async Task SendCoreAsync(string command, CancellationToken ct)
     {
+        // A CR, LF or NUL inside an argument (e.g. a file name from a listing) would end the command
+        // early and smuggle a second one onto the control connection.
+        if (command.AsSpan().IndexOfAny('\r', '\n', '\0') >= 0)
+            throw new FtpException(Lang.T("Befehl mit Zeilenumbruch oder NUL-Zeichen abgelehnt",
+                "Command containing a line break or NUL character rejected"));
         var stream = _stream ?? throw new FtpConnectionException(Lang.T("Nicht verbunden", "Not connected"));
         await DrainStaleRepliesAsync(ct).ConfigureAwait(false);
         WriteLog(FtpLogKind.Command, MaskCommand(command));

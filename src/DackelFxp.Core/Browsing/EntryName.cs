@@ -43,9 +43,15 @@ public static class EntryName
     {
         if (string.IsNullOrEmpty(name) || name is "." or "..") return false;
         foreach (var c in name)
-            if (char.IsControl(c)) return false;
+            if (char.IsControl(c) || IsBidiControl(c)) return false;
         return true;
     }
+
+    /// <summary>
+    /// Bidirectional formatting characters (e.g. U+202E RIGHT-TO-LEFT OVERRIDE) reorder how a name is
+    /// displayed, so "invoice‮fdp.exe" looks like "invoiceexe.pdf". No legitimate file name needs them.
+    /// </summary>
+    public static bool IsBidiControl(char c) => c is (>= '‪' and <= '‮') or (>= '⁦' and <= '⁩');
 
     /// <summary>
     /// Combines a local folder with a listing name and checks that the result stays inside that folder.
@@ -82,5 +88,5 @@ public sealed class UnsafeEntryNameException(string name)
     public string EntryName { get; } = name;
 
     public static string Printable(string name) =>
-        new(name.Select(c => char.IsControl(c) ? '?' : c).ToArray());
+        new(name.Select(c => char.IsControl(c) || Browsing.EntryName.IsBidiControl(c) ? '?' : c).ToArray());
 }

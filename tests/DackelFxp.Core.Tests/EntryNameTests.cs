@@ -11,6 +11,7 @@ public class EntryNameTests
     [InlineData(".hidden")]
     [InlineData("a..b")]
     [InlineData("Ünïcödé 名前.txt")]
+    [InlineData("👨\u200D👩\u200D👧.jpg")]
     public void Accepts_Normal_Names(string name)
     {
         Assert.True(EntryName.IsSafeLocal(name, windows: true));
@@ -26,6 +27,8 @@ public class EntryNameTests
     [InlineData("/etc/passwd")]
     [InlineData("a\0b")]
     [InlineData("a\r\nDELE x")]
+    [InlineData("invoice\u202Efdp.exe")]
+    [InlineData("x\u2066y")]
     public void Rejects_Everywhere(string name)
     {
         Assert.False(EntryName.IsSafeLocal(name, windows: true));

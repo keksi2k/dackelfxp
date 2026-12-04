@@ -56,6 +56,22 @@ public class ClientTests
         Assert.Contains(log, e => e.Text == "PASS ********");
     }
 
+    [Fact]
+    public async Task Refuses_Commands_With_Line_Breaks()
+    {
+        await using var server = new FakeFtpServer();
+        server.Files["/a.txt"] = [1];
+        await using var client = CreateClient(server);
+        await client.ConnectAsync(Ct);
+
+        await Assert.ThrowsAsync<FtpException>(() => client.DeleteFileAsync("/x\r\nDELE /a.txt", Ct));
+        await Assert.ThrowsAsync<FtpException>(() => client.RenameAsync("/a.txt", "/b\nSITE x", Ct));
+
+        Assert.True(server.Files.ContainsKey("/a.txt"));
+        Assert.DoesNotContain(server.ReceivedCommands, c => c.StartsWith("DELE") || c.StartsWith("RNTO") || c.StartsWith("SITE"));
+        Assert.True(client.IsConnected);
+    }
+
     [Theory]
     [InlineData(false, false, FtpDataMode.Passive)]
     [InlineData(false, false, FtpDataMode.Active)]

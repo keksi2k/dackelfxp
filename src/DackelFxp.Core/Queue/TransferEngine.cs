@@ -327,7 +327,10 @@ public sealed class TransferEngine : IAsyncDisposable
 
         var targetPath = item.Target.Path;
         // Defense in depth, e.g. for queue entries saved by an older version.
-        if (!EntryName.HasNoTraversal(targetPath) || !EntryName.IsSafeLocal(Path.GetFileName(targetPath)))
+        // The local name is always taken from the remote name, so that must be safe as well: an old
+        // version turned a listing name like "C:\x\evil.exe" into an absolute target without "..".
+        if (!EntryName.HasNoTraversal(targetPath) || !EntryName.IsSafeLocal(Path.GetFileName(targetPath))
+            || !EntryName.IsSafeLocal(FtpPath.GetName(item.Source.Path)))
             throw new UnsafeEntryNameException(targetPath);
         var existing = File.Exists(targetPath) ? new FileInfo(targetPath).Length : -1;
         var dir = Path.GetDirectoryName(targetPath)!;
