@@ -44,8 +44,7 @@ def git(*args):
 def check_source(v):
     """Refuses to build anything but the committed, tagged release state."""
     if dirty := git("status", "--porcelain", "--untracked-files=no"):
-        sys.exit(f"Working tree has uncommitted changes, commit them first:
-{dirty}")
+        sys.exit(f"Working tree has uncommitted changes, commit them first:\n{dirty}")
     if f"v{v}" not in git("tag", "--points-at", "HEAD").split():
         sys.exit(f"HEAD is not tagged v{v}. Run: git tag v{v}")
     return git("rev-parse", "HEAD")
